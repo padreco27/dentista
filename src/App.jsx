@@ -1,9 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-// Icons are now handled via FontAwesome <i> tags as in the original index.html
-
-// Custom Hook for Counter Animation
 const useCountUp = (target, duration = 2000, startAnimating = false) => {
   const [count, setCount] = useState(0);
 
@@ -30,12 +27,35 @@ const useCountUp = (target, duration = 2000, startAnimating = false) => {
   return count;
 };
 
+const useParallax = (ref, offset = 0.1) => {
+  const [offsetY, setOffsetY] = useState(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (ref.current) {
+        const rect = ref.current.getBoundingClientRect();
+        const scrollY = window.scrollY;
+        const elementTop = rect.top + scrollY;
+        setOffsetY((scrollY - elementTop) * offset);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [ref, offset]);
+
+  return offsetY;
+};
+
 const App = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const heroRef = useRef(null);
+  const parallaxOffset = useParallax(heroRef, 0.05);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -43,12 +63,12 @@ const App = () => {
     };
     window.addEventListener('scroll', handleScroll);
     
-    // Check system preference
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      // setIsDarkMode(true); // Optional: auto-start dark
-    }
+    const timer = setTimeout(() => setIsLoading(false), 1500);
     
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -82,6 +102,25 @@ const App = () => {
 
   return (
     <div className={`app ${isDarkMode ? 'dark-theme' : ''}`}>
+      {/* Preloader */}
+      <AnimatePresence>
+        {isLoading && (
+          <motion.div 
+            className="preloader"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5 }}
+          >
+            <div className="preloader-content">
+              <div className="preloader-icon">
+                <i className="fas fa-heartbeat"></i>
+              </div>
+              <div className="preloader-spinner"></div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Header */}
       <header className={isScrolled ? 'scrolled' : ''}>
         <div className="container">
@@ -102,19 +141,35 @@ const App = () => {
             </ul>
 
             <div className="header-actions">
-              <button className="theme-toggle" onClick={() => setIsDarkMode(!isDarkMode)}>
+              <button 
+                className="theme-toggle" 
+                onClick={() => setIsDarkMode(!isDarkMode)}
+                aria-label={isDarkMode ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
+              >
                 {isDarkMode ? <i className="fas fa-sun"></i> : <i className="fas fa-moon"></i>}
               </button>
-              <div className="mobile-toggle" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
-                {isMobileMenuOpen ? <i className="fas fa-times"></i> : <i className="fas fa-bars"></i>}
-              </div>
+              <button 
+                className="mobile-toggle" 
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                aria-label={isMobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+                aria-expanded={isMobileMenuOpen}
+              >
+                <span></span>
+                <span></span>
+                <span></span>
+              </button>
             </div>
           </nav>
         </div>
       </header>
 
       {/* Hero Section */}
-      <section className="hero" id="inicio">
+      <section className="hero" id="inicio" ref={heroRef}>
+        <motion.div 
+          className="hero-parallax-bg"
+          style={{ y: parallaxOffset * 2 }}
+          aria-hidden="true"
+        />
         <div className="container">
           <motion.div 
             className="hero-content"
@@ -139,28 +194,7 @@ const App = () => {
               </a>
             </div>
           </motion.div>
-          
-          <motion.div 
-            className="hero-image"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1, delay: 0.2 }}
-          >
-            <img src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=600&h=700&fit=crop&crop=faces" alt="Médico confiável" loading="lazy" />
-          </motion.div>
-        </div>
-      </section>
 
-      {/* Partners Section */}
-      <section className="partners">
-        <div className="container">
-          <div className="partners-grid">
-            {['Amil', 'Unimed', 'Bradesco', 'SulAmérica', 'Porto Seguro', 'Intermédica'].map((partner, i) => (
-              <div key={i} className="partner-logo">
-                <span>{partner}</span>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -187,6 +221,8 @@ const App = () => {
           </div>
         </div>
       </section>
+
+
 
       {/* About */}
       <section className="about section" id="sobre">
@@ -248,6 +284,47 @@ const App = () => {
               </motion.div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Gallery Section */}
+      <section className="gallery section">
+        <div className="container">
+          <motion.div className="section-title" {...fadeInUp}>
+            <span>Instalações</span>
+            <h2>Nossa Estrutura</h2>
+          </motion.div>
+          <div className="gallery-grid">
+            {[
+              { img: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400", alt: "Recepção da clínica" },
+              { img: "https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=400", alt: "Sala de atendimento" },
+              { img: "https://images.unsplash.com/photo-1606265752439-1f18756aa5fc?w=400", alt: "Equipamentos modernos" },
+              { img: "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=400", alt: "Ambiente infantil" }
+            ].map((item, i) => (
+              <motion.div 
+                key={i} 
+                className="gallery-item"
+                {...fadeInUp}
+                transition={{ delay: i * 0.1 }}
+              >
+                <img src={item.img} alt={item.alt} loading="lazy" decoding="async" />
+                <div className="gallery-item-overlay">
+                  <i className="fas fa-search-plus"></i>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials Slider Section */}
+      <section className="testimonials section" id="depoimentos">
+        <div className="container">
+          <motion.div className="section-title" {...fadeInUp}>
+            <span>Depoimentos</span>
+            <h2>O que Nossos Pacientes Dizem</h2>
+          </motion.div>
+          <TestimonialsSlider />
         </div>
       </section>
 
@@ -338,9 +415,24 @@ const App = () => {
                   <label>Como podemos ajudar?</label>
                   <textarea name="message" placeholder="Conte-nos brevemente o motivo do seu contato..."></textarea>
                 </div>
-                <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={isSubmitting}>
-                  {isSubmitting ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-paper-plane"></i>}
-                  {isSubmitting ? 'Enviando...' : 'Confirmar Pré-Agendamento'}
+                <button 
+                  type="submit" 
+                  className="btn btn-primary" 
+                  style={{ width: '100%', justifyContent: 'center' }} 
+                  disabled={isSubmitting}
+                  aria-disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <span className="btn-spinner" aria-hidden="true"></span>
+                      Enviando...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-paper-plane"></i>
+                      Confirmar Pré-Agendamento
+                    </>
+                  )}
                 </button>
               </form>
             </div>
@@ -456,27 +548,126 @@ const FAQItem = ({ question, answer }) => {
 
 // Helper Components
 const StatItem = ({ target, label }) => {
-  const [ref, setRef] = useState(null);
+  const ref = React.useRef(null);
   const [isInView, setIsInView] = useState(false);
 
   useEffect(() => {
-    if (!ref) return;
+    const el = ref.current;
+    if (!el) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
         setIsInView(true);
-        observer.unobserve(ref);
+        observer.unobserve(el);
       }
-    }, { threshold: 0.5 });
-    observer.observe(ref);
-    return () => observer.disconnect();
-  }, [ref]);
+    }, { threshold: 0.1 });
+    observer.observe(el);
+    return () => {
+      if (el) observer.unobserve(el);
+    }
+  }, []);
 
   const count = useCountUp(target, 2000, isInView);
 
   return (
-    <div className="stat-item" ref={setRef}>
+    <div className="stat-item" ref={ref}>
       <h3>{count}{label.includes('%') ? '%' : '+'}</h3>
       <p>{label}</p>
+    </div>
+  );
+};
+
+const TestimonialsSlider = () => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const testimonials = [
+    {
+      text: "Atendimento excepcional! A equipe da Clínica Premium me fez sentir muito confortável. O ambiente é moderno e acolhedor.",
+      author: "Mariana Silva",
+      role: "Paciente há 2 anos",
+      avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop"
+    },
+    {
+      text: "Profissionais altamente qualificados. Minha experiência com o tratamento foi positiva do início ao fim.",
+      author: "Carlos Eduardo",
+      role: "Paciente há 1 ano",
+      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop"
+    },
+    {
+      text: "A clínica é impecável! Tecnologia de ponta e um atendimento humanizado que faz toda a diferença.",
+      author: "Patrícia Santos",
+      role: "Paciente há 3 anos",
+      avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop"
+    }
+  ];
+
+  const next = () => setCurrentIndex((prev) => (prev + 1) % testimonials.length);
+  const prev = () => setCurrentIndex((prev) => (prev - 1 + testimonials.length) % testimonials.length);
+
+  useEffect(() => {
+    const interval = setInterval(next, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="testimonials-slider" role="region" aria-label="Carrossel de depoimentos">
+      <div className="testimonials-wrapper">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentIndex}
+            className="testimonial-card"
+            initial={{ opacity: 0, x: 50 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -50 }}
+            transition={{ duration: 0.5 }}
+          >
+            <div className="testimonial-stars">
+              <i className="fas fa-star"></i>
+              <i className="fas fa-star"></i>
+              <i className="fas fa-star"></i>
+              <i className="fas fa-star"></i>
+              <i className="fas fa-star"></i>
+            </div>
+            <p>"{testimonials[currentIndex].text}"</p>
+            <div className="testimonial-author">
+              <img 
+                src={testimonials[currentIndex].avatar} 
+                alt={`Foto de ${testimonials[currentIndex].author}`}
+                decoding="async"
+              />
+              <div>
+                <h5>{testimonials[currentIndex].author}</h5>
+                <span>{testimonials[currentIndex].role}</span>
+              </div>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <div className="testimonials-nav">
+        <button 
+          onClick={prev} 
+          aria-label="Depoimento anterior"
+          className="testimonial-nav-btn"
+        >
+          <i className="fas fa-chevron-left"></i>
+        </button>
+        <div className="testimonials-dots">
+          {testimonials.map((_, idx) => (
+            <button
+              key={idx}
+              className={`testimonial-dot ${idx === currentIndex ? 'active' : ''}`}
+              onClick={() => setCurrentIndex(idx)}
+              aria-label={`Ir para depoimento ${idx + 1}`}
+              aria-current={idx === currentIndex ? 'true' : 'false'}
+            />
+          ))}
+        </div>
+        <button 
+          onClick={next} 
+          aria-label="Próximo depoimento"
+          className="testimonial-nav-btn"
+        >
+          <i className="fas fa-chevron-right"></i>
+        </button>
+      </div>
     </div>
   );
 };
